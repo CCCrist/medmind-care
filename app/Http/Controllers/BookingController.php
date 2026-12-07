@@ -114,14 +114,18 @@ class BookingController extends Controller
         }
 
         $billing = $this->billingResolver->resolveAndConsumeQuota(Auth::user(), $triage->category);
+        $isFree = ((int) $billing['amount_charged']) === 0;
 
-        $consultation = DB::transaction(function () use ($triage, $practitioner, $billing, $validated, $scheduledAt) {
+        $consultation = DB::transaction(function () use ($triage, $practitioner, $billing, $validated, $scheduledAt, $isFree) {
             $session = Consultation::create([
                 'triage_id' => $triage->id,
                 'patient_id' => Auth::id(),
                 'practitioner_id' => $practitioner->id,
                 'billing_type' => $billing['billing_type'],
                 'amount_charged' => $billing['amount_charged'],
+                'payment_status' => $isFree ? 'paid' : 'unpaid',
+                'payment_reference' => $isFree ? 'SUBSIDI-B2B' : 'INV-' . strtoupper(uniqid()),
+                'paid_at' => $isFree ? now() : null,
                 'status' => 'waiting',
                 'consultation_mode' => $validated['consultation_mode'],
                 'scheduled_at' => $scheduledAt,
@@ -133,6 +137,14 @@ class BookingController extends Controller
 
             return $session;
         });
+
+        if (!$isFree) {
+            return redirect()->route('consultations.payment', $consultation);
+        }
+
+        return redirect()
+            ->route('consultations.show', $consultation)
+            ->with('success', 'Sesi bersubsidi Rp0 berhasil dikonfirmasi.');
 
         return redirect()
             ->route('consultations.show', $consultation)

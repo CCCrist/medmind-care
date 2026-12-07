@@ -45,6 +45,15 @@ class PractitionerConsultationController extends Controller
             ->orderBy('created_at', 'asc')
             ->get();
 
+        \App\Models\AuditLog::create([
+            'user_id' => Auth::id(),
+            'consultation_id' => $consultation->id,
+            'action' => 'VIEW_CONFIDENTIAL_TRIAGE',
+            'ip_address' => request()->ip(),
+            'user_agent' => request()->userAgent(),
+            'metadata' => ['patient_id' => $consultation->patient_id],
+        ]);
+
         return view('practitioner.consultation', compact('consultation', 'patientHistory'));
     }
 
@@ -67,7 +76,7 @@ class PractitionerConsultationController extends Controller
         $consultation->update(array_merge($data, ['status' => 'completed']));
         return back()->with('success', 'Rekomendasi klinis berhasil dikirim dan sesi telah diselesaikan.');
     }
-    
+
     public function releaseTriage(Consultation $consultation)
     {
         abort_if($consultation->practitioner_id !== Auth::id(), 403);

@@ -1,7 +1,17 @@
 <x-app-layout>
     <div class="min-h-screen bg-slate-50 py-10">
         <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+            @if (session('success'))
+                <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-xl text-sm font-medium">
+                    {{ session('success') }}
+                </div>
+            @endif
 
+            @if ($errors->any())
+                <div class="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-xl text-xs font-semibold">
+                    {{ $errors->first() }}
+                </div>
+            @endif
             <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                     <p class="text-xs font-semibold uppercase tracking-wider text-[#0D9488]">Status Kepesertaan</p>
@@ -13,6 +23,16 @@
                             Pasien Umum (Tarif Reguler B2C)
                         @endif
                     </p>
+                    @if(!$user->institution)
+                        <form method="POST" action="{{ route('patient.redeem') }}" class="mt-3 flex gap-2 max-w-md">
+                            @csrf
+                            <input type="text" name="access_code" placeholder="Punya kode kampus/perusahaan? (Misal: UNPAM2026)"
+                                class="flex-1 rounded-xl border-slate-300 text-xs focus:border-[#0D9488] focus:ring-[#0D9488]">
+                            <button type="submit" class="px-3.5 py-2 rounded-xl bg-[#0D9488] text-white text-xs font-bold hover:bg-[#0f766e]">
+                                Klaim Kuota
+                            </button>
+                        </form>
+                    @endif
                 </div>
                 <span class="px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-50 text-[#0F4C81] border border-blue-200 self-start">
                     {{ $user->institution ? 'Akses Subsidi Mitra' : 'Layanan Reguler' }}

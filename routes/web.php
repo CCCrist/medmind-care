@@ -25,6 +25,9 @@ Route::middleware(['auth', 'role:patient'])->group(function () {
     Route::get('/consultations/{consultation}', [ConsultationController::class, 'show'])->name('consultations.show');
     Route::post('/consultations/{consultation}/messages', [ConsultationController::class, 'sendMessage'])->name('consultations.messages');
     Route::get('/consultations/{consultation}/pdf', [ConsultationController::class, 'downloadPrescription'])->name('consultations.pdf');
+    Route::post('/institution/redeem', [App\Http\Controllers\PatientDashboardController::class, 'redeemCode'])->name('patient.redeem');
+    Route::get('/consultations/{consultation}/payment', [App\Http\Controllers\PaymentController::class, 'checkout'])->name('consultations.payment');
+    Route::post('/consultations/{consultation}/payment/confirm', [App\Http\Controllers\PaymentController::class, 'confirmSandbox'])->name('consultations.payment.confirm');
 });
 
 Route::middleware(['auth', 'role:doctor,psychologist'])->prefix('practitioner')->name('practitioner.')->group(function () {
@@ -42,8 +45,15 @@ Route::middleware(['auth', 'role:doctor,psychologist'])->prefix('practitioner')-
     Route::delete('/schedules/{schedule}', [PractitionerScheduleController::class, 'destroy'])->name('schedules.destroy');
 });
 
-Route::middleware(['auth', 'role:institution_admin,super_admin'])->prefix('institution')->name('institution.')->group(function () {
-    Route::get('/dashboard', [InstitutionDashboardController::class, 'index'])->name('dashboard');
-});
+Route::middleware(['auth', 'role:institution_admin,super_admin'])
+    ->prefix('institution')
+    ->name('institution.')
+    ->group(function () {
+        Route::get('/dashboard', [InstitutionDashboardController::class, 'index'])->name('dashboard');
+        Route::get('/report/pdf', [InstitutionDashboardController::class, 'exportPdf'])->name('report.pdf');
+        Route::get('/audit-logs', [InstitutionDashboardController::class, 'auditLogs'])->name('audit-logs');
+    });
+
+Route::post('/webhooks/payment', [App\Http\Controllers\PaymentController::class, 'webhook'])->name('webhooks.payment');
 
 require __DIR__.'/auth.php';
