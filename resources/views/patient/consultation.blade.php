@@ -14,6 +14,10 @@
                     <a href="{{ route('dashboard') }}" class="text-xs font-semibold text-[#0F4C81] hover:underline">&larr; Kembali ke Dasbor</a>
                     <h1 class="text-xl font-bold text-slate-900 mt-1">Sesi Konsultasi #{{ $consultation->id }}</h1>
                     <p class="text-sm text-slate-600">Praktisi: <strong>{{ $consultation->practitioner->name }}</strong> &bull; Biaya: <strong>Rp{{ number_format($consultation->amount_charged, 0, ',', '.') }}</strong></p>
+                    <p class="text-xs text-slate-500 mt-1">
+                        Mode: <strong>{{ $consultation->consultation_mode === 'scheduled' ? 'Terjadwal' : 'Langsung (On-Demand)' }}</strong>
+                        &bull; Waktu Sesi: <strong>{{ ($consultation->scheduled_at ?? $consultation->created_at)->translatedFormat('d M Y, H:i') }} WIB</strong>
+                    </p>
                 </div>
 
                 <div class="flex items-center gap-3">

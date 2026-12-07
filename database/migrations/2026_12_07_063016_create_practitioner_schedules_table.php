@@ -8,10 +8,14 @@ return new class extends Migration {
     public function up(): void
     {
         Schema::create('practitioner_schedules', function (Blueprint $table) {
-            $table->id();$table->foreignId('practitioner_id')->constrained('users')->cascadeOnDelete();
-            $table->unsignedTinyInteger('day_of_week'); // 0 = Minggu ... 6 = Sabtu$table->time('start_time');
-            $table->time('end_time');$table->unsignedSmallInteger('slot_duration_minutes')->default(30);
-            $table->boolean('is_active')->default(true);$table->timestamps();
+            $table->id();
+            $table->foreignId('practitioner_id')->constrained('users')->cascadeOnDelete();
+            $table->unsignedTinyInteger('day_of_week'); // 0 = Minggu ... 6 = Sabtu
+            $table->time('start_time');
+            $table->time('end_time');
+            $table->unsignedSmallInteger('slot_duration_minutes')->default(30);
+            $table->boolean('is_active')->default(true);
+            $table->timestamps();
         });
     }
 

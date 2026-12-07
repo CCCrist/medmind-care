@@ -25,7 +25,7 @@
 
             <!-- Daftar Antrian Aktif -->
             <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-                <h2 class="text-base font-bold text-slate-900 mb-4">Konsultasi Menunggu & Berjalan</h2>
+                <h2 class="text-base font-bold text-slate-900 mb-4">Jadwal & Antrian Konsultasi Aktif</h2>
                 @forelse($activeConsultations as $item)
                     @php
                         $sev = strtolower($item->triageAssessment->severity_level ?? 'low');
@@ -36,14 +36,26 @@
                         };
                     @endphp
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between py-4 border-b border-slate-100 last:border-0 gap-4">
-                        <div>
-                            <div class="flex items-center gap-2.5">
+                        <div class="space-y-1">
+                            <div class="flex flex-wrap items-center gap-2">
                                 <span class="text-sm font-bold text-slate-900">{{ $item->patient->name }}</span>
                                 <span class="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase {{ $badgeColor }}">
                                     {{ $item->triageAssessment->severity_level ?? '-' }} (Skor: {{ $item->triageAssessment->total_score ?? 0 }})
                                 </span>
+                                @if($item->consultation_mode === 'scheduled')
+                                    <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-50 text-[#0F4C81] border border-blue-200">
+                                        Terjadwal
+                                    </span>
+                                @else
+                                    <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-teal-50 text-[#0D9488] border border-teal-200">
+                                        Langsung (On-Demand)
+                                    </span>
+                                @endif
                             </div>
-                            <p class="text-xs text-slate-500 mt-1">Sesi #{{ $item->id }} &bull; Masuk {{ $item->created_at->diffForHumans() }}</p>
+                            <p class="text-xs text-slate-600">
+                                Sesi #{{ $item->id }} &bull; Jadwal:
+                                <strong>{{ ($item->scheduled_at ?? $item->created_at)->translatedFormat('d M Y, H:i') }} WIB</strong>
+                            </p>
                         </div>
                         <a href="{{ route('practitioner.consultations.show', $item) }}"
                            class="px-4 py-2 rounded-xl bg-[#0F4C81] hover:bg-[#0c3c66] text-white text-xs font-bold transition text-center">
@@ -62,7 +74,9 @@
                     <div class="flex items-center justify-between py-3 border-b border-slate-100 last:border-0">
                         <div>
                             <p class="text-sm font-semibold text-slate-800">{{ $done->patient->name }} (Sesi #{{ $done->id }})</p>
-                            <p class="text-xs text-slate-500">Selesai pada {{ $done->updated_at->format('d M Y, H:i') }}</p>
+                            <p class="text-xs text-slate-500">
+                                Jadwal: {{ ($done->scheduled_at ?? $done->created_at)->translatedFormat('d M Y, H:i') }} WIB &bull; Selesai {{ $done->updated_at->format('d M Y, H:i') }}
+                            </p>
                         </div>
                         <a href="{{ route('practitioner.consultations.show', $done) }}" class="text-xs font-semibold text-[#0F4C81] hover:underline">
                             Lihat Catatan

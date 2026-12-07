@@ -9,15 +9,18 @@ class PractitionerConsultationController extends Controller
     public function index()
     {
         $practitionerId = Auth::id();
+
         $activeConsultations = Consultation::with(['patient', 'triageAssessment'])
             ->where('practitioner_id', $practitionerId)
             ->whereIn('status', ['waiting', 'in_progress'])
-            ->latest()->get();
+            ->orderByRaw('COALESCE(scheduled_at, created_at) ASC')
+            ->get();
 
         $completed = Consultation::with(['patient', 'triageAssessment'])
             ->where('practitioner_id', $practitionerId)
             ->where('status', 'completed')
-            ->latest()->get();
+            ->latest()
+            ->get();
 
         $stats = [
             'active' => $activeConsultations->count(),

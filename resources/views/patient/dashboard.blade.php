@@ -44,13 +44,29 @@
             </div>
 
             <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-                <h3 class="text-base font-bold text-slate-900 mb-4">Riwayat Sesi Konsultasi Anda</h3>
+                <h3 class="text-base font-bold text-slate-900 mb-4">Jadwal & Riwayat Sesi Konsultasi Anda</h3>
                 @forelse($consultations as $item)
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between py-3.5 border-b border-slate-100 last:border-0 gap-3">
-                        <div>
-                            <p class="text-sm font-bold text-slate-900">Sesi #{{ $item->id }} &mdash; {{ $item->practitioner->name }}</p>
-                            <p class="text-xs text-slate-500 mt-0.5">{{ $item->created_at->format('d M Y, H:i') }} &bull; Biaya: Rp{{ number_format($item->amount_charged, 0, ',', '.') }}</p>
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between py-4 border-b border-slate-100 last:border-0 gap-3">
+                        <div class="space-y-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <p class="text-sm font-bold text-slate-900">Sesi #{{ $item->id }} &mdash; {{ $item->practitioner->name }}</p>
+                                @if($item->consultation_mode === 'scheduled')
+                                    <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-50 text-[#0F4C81] border border-blue-200">
+                                        Terjadwal
+                                    </span>
+                                @else
+                                    <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-teal-50 text-[#0D9488] border border-teal-200">
+                                        Langsung (On-Demand)
+                                    </span>
+                                @endif
+                            </div>
+                            <p class="text-xs text-slate-600">
+                                Waktu Sesi:
+                                <strong>{{ ($item->scheduled_at ?? $item->created_at)->translatedFormat('d M Y, H:i') }} WIB</strong>
+                                &bull; Biaya: Rp{{ number_format($item->amount_charged, 0, ',', '.') }}
+                            </p>
                         </div>
+
                         <div class="flex items-center gap-3">
                             <span class="px-2.5 py-1 rounded-full text-xs font-semibold {{ $item->status === 'completed' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700' }}">
                                 {{ ucfirst($item->status) }}

@@ -13,6 +13,10 @@
                 <div>
                     <a href="{{ route('practitioner.dashboard') }}" class="text-xs font-semibold text-[#0F4C81] hover:underline">&larr; Kembali ke Dasbor Praktisi</a>
                     <h1 class="text-lg font-bold text-slate-900 mt-1">Pasien: {{ $consultation->patient->name }} <span class="text-xs font-normal text-slate-500">(Sesi #{{ $consultation->id }})</span></h1>
+                    <p class="text-xs text-slate-500 mt-1">
+                        Mode: <strong>{{ $consultation->consultation_mode === 'scheduled' ? 'Terjadwal' : 'Langsung (On-Demand)' }}</strong>
+                        &bull; Waktu Sesi: <strong>{{ ($consultation->scheduled_at ?? $consultation->created_at)->translatedFormat('d M Y, H:i') }} WIB</strong>
+                    </p>
                 </div>
                 <div class="flex items-center gap-3">
                     <span class="px-3 py-1 rounded-full text-xs font-bold {{ $consultation->status === 'completed' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700' }}">
