@@ -32,6 +32,8 @@ Route::middleware(['auth', 'role:doctor,psychologist'])->prefix('practitioner')-
     Route::get('/consultations/{consultation}', [PractitionerConsultationController::class, 'show'])->name('consultations.show');
     Route::post('/consultations/{consultation}/messages', [PractitionerConsultationController::class, 'sendMessage'])->name('consultations.messages');
     Route::post('/consultations/{consultation}/complete', [PractitionerConsultationController::class, 'complete'])->name('consultations.complete');
+    Route::post('/consultations/{consultation}/release-triage', [PractitionerConsultationController::class, 'releaseTriage'])
+        ->name('consultations.release-triage');
 
     // Manajemen Status Online & Jadwal Mandiri Praktisi
     Route::get('/schedules', [PractitionerScheduleController::class, 'index'])->name('schedules.index');

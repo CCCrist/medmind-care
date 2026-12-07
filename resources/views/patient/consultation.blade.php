@@ -34,10 +34,44 @@
                 </div>
             </div>
 
-            <!-- Banner Privasi UU PDP -->
-            <div class="bg-teal-50/70 border border-teal-200 rounded-xl p-4 text-xs text-slate-700">
-                <strong class="text-[#0D9488]">Catatan Privasi Pasien:</strong> Jawaban skrining awal Anda telah diteruskan secara rahasia kepada praktisi untuk mempercepat analisis klinis.
-            </div>
+            @php $triage = $consultation->triageAssessment; @endphp
+
+            @if($triage && $triage->is_released_to_patient)
+                <div class="bg-white rounded-2xl border border-blue-200 p-6 shadow-sm space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                        <div>
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-[#0F4C81]">
+                                Dibagikan oleh {{ $consultation->practitioner->name }}
+                            </span>
+                            <h2 class="text-base font-bold text-slate-900 mt-1">Ringkasan Skrining Awal Anda</h2>
+                        </div>
+                        <span class="text-[11px] text-slate-400">
+                            Diotorisasi: {{ $triage->released_at?->format('d M Y, H:i') }} WIB
+                        </span>
+                    </div>
+
+                    <div class="grid sm:grid-cols-2 gap-4 items-center bg-slate-50 p-4 rounded-xl border border-slate-200/70">
+                        <div>
+                            <p class="text-xs text-slate-500">Skor Skrining Awal</p>
+                            <p class="text-2xl font-extrabold text-[#0F4C81]">
+                                {{ $triage->total_score }} <span class="text-xs font-normal text-slate-500">/ {{ $triage->category === 'psychological' ? '30' : '20' }}</span>
+                            </p>
+                        </div>
+                        <div>
+                            <p class="text-xs text-slate-500">Kategori Tingkat Urgensi</p>
+                            <p class="text-sm font-bold uppercase text-[#0D9488] mt-0.5">{{ $triage->severity_level }}</p>
+                        </div>
+                    </div>
+
+                    <p class="text-[11px] text-slate-500 leading-relaxed">
+                        <strong>Disclaimer Klinis:</strong> Angka di atas merupakan hasil skrining awal yang dibuka atas pertimbangan klinis praktisi Anda dan <strong>bukan merupakan diagnosis medis/psikologis akhir</strong>. Selalu ikuti rekomendasi resmi praktisi Anda.
+                    </p>
+                </div>
+            @else
+                <div class="bg-teal-50/70 border border-teal-200 rounded-xl p-4 text-xs text-slate-700">
+                    <strong class="text-[#0D9488]">Catatan Privasi Pasien (UU PDP):</strong> Jawaban skrining awal Anda telah diteruskan secara rahasia kepada praktisi untuk mempercepat analisis klinis dan mencegah <em>self-diagnosis</em>.
+                </div>
+            @endif
 
             <!-- Hasil Rekomendasi Praktisi (Jika Completed) -->
             @if($consultation->status === 'completed')

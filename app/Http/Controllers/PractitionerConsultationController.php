@@ -67,4 +67,25 @@ class PractitionerConsultationController extends Controller
         $consultation->update(array_merge($data, ['status' => 'completed']));
         return back()->with('success', 'Rekomendasi klinis berhasil dikirim dan sesi telah diselesaikan.');
     }
+    
+    public function releaseTriage(Consultation $consultation)
+    {
+        abort_if($consultation->practitioner_id !== Auth::id(), 403);
+
+        $triage = $consultation->triageAssessment;
+
+        // Validasi ketat hukum & keselamatan pasien: hanya boleh dibuka jika skor < 12 dan tanpa Red Flag
+        if (!$triage || $triage->total_score >= 12 || $triage->is_red_flag) {
+            return back()->withErrors([
+                'triage_release' => 'Berdasarkan kebijakan keselamatan klinis, hasil triase dengan skor >= 12 atau berstatus Red Flag tidak dapat dibuka langsung ke pasien.',
+            ]);
+        }
+
+        $triage->update([
+            'is_released_to_patient' => true,
+            'released_at' => now(),
+        ]);
+
+        return back()->with('success', 'Hasil skrining awal telah diotorisasi dan dibagikan ke ruang konsultasi pasien.');
+    }
 }

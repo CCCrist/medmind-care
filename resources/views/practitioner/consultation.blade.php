@@ -68,6 +68,37 @@
                         </div>
                     </div>
 
+                    <!-- Kontrol Otorisasi Pembukaan Hasil ke Pasien (Clinician-Mediated Disclosure) -->
+                    <div class="pt-3 border-t border-slate-100">
+                        @if($triage->is_released_to_patient)
+                            <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
+                                <p class="font-bold">&#10003; Hasil Skrining Sudah Dibagikan ke Pasien</p>
+                                <p class="text-[11px] text-emerald-700 mt-0.5">
+                                    Diotorisasi pada {{ $triage->released_at?->format('d M Y, H:i') }} WIB.
+                                </p>
+                            </div>
+                        @elseif($triage->total_score < 12 && !$triage->is_red_flag)
+                            <form method="POST" action="{{ route('practitioner.consultations.release-triage', $consultation) }}"
+                                onsubmit="return confirm('Apakah Anda yakin kondisi psikologis/fisik pasien aman untuk melihat skor skrining awal ini?');">
+                                @csrf
+                                <button type="submit"
+                                        class="w-full py-2.5 px-4 rounded-xl bg-teal-50 hover:bg-teal-100 text-[#0D9488] border border-teal-200 text-xs font-bold transition">
+                                    Bagikan Ringkasan Skor ke Pasien (Skor &lt; 12)
+                                </button>
+                                <p class="text-[11px] text-slate-400 mt-1.5 leading-relaxed">
+                                    Opsi ini tersedia karena skor pasien berada di bawah 12 dan bebas Red Flag.
+                                </p>
+                            </form>
+                        @else
+                            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+                                <p class="font-bold">Terkunci Secara Sistem (Perlindungan Pasien)</p>
+                                <p class="text-[11px] mt-0.5">
+                                    Skor triase &ge; 12 atau mengandung indikator Red Flag sehingga tidak dapat dibagikan langsung ke pasien.
+                                </p>
+                            </div>
+                        @endif
+                    </div>
+
                     <!-- Grafik Probabilitas Prediksi -->
                     <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
                         <h3 class="text-base font-bold text-slate-900">Probabilitas Prediksi</h3>

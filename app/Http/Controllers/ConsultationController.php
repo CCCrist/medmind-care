@@ -12,7 +12,7 @@ class ConsultationController extends Controller
     public function show(Consultation $consultation)
     {
         abort_if($consultation->patient_id !== Auth::id(), 403);
-        $consultation->load(['practitioner.practitionerProfile', 'messages.sender']);
+        $consultation->load(['practitioner.practitionerProfile', 'triageAssessment', 'messages.sender']);
         return view('patient.consultation', compact('consultation'));
     }
 
