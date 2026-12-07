@@ -89,33 +89,7 @@ class TriageController extends Controller
 
         $triage->update(['ai_soap_summary' => $soapSummary]);
 
-        // Cari praktisi yang sesuai kategori (doctor untuk medical, psychologist untuk psychological)
-        $targetRole = $category === 'medical' ? 'doctor' : 'psychologist';
-        $practitioner = User::where('role', $targetRole)->firstOrFail();
-
-        // Hitung tarif berdasarkan segmen B2C / B2B & potong kuota jika berlaku
-        $billing = $this->billingResolver->resolveAndConsumeQuota($patient, $category);
-
-        $consultation = DB::transaction(function () use ($triage, $patient, $practitioner, $billing) {
-            $session = Consultation::create([
-                'triage_id' => $triage->id,
-                'patient_id' => $patient->id,
-                'practitioner_id' => $practitioner->id,
-                'billing_type' => $billing['billing_type'],
-                'amount_charged' => $billing['amount_charged'],
-                'status' => 'waiting',
-            ]);
-
-            $session->update([
-                'meeting_room_url' => 'https://meet.jit.si/MedMind-Sesi-' . $session->id,
-            ]);
-
-            return $session;
-        });
-
-        return redirect()
-            ->route('consultations.show', $consultation)
-            ->with('success', 'Skrining berhasil dikirim. Anda telah terhubung dengan ' . $practitioner->name . '.');
+        return redirect()->route('booking.select', $triage);
     }
 
     /**

@@ -25,4 +25,9 @@ class User extends Authenticatable
     public function practitionerProfile() { return $this->hasOne(PractitionerProfile::class); }
     public function patientConsultations() { return $this->hasMany(Consultation::class, 'patient_id'); }
     public function practitionerConsultations() { return $this->hasMany(Consultation::class, 'practitioner_id'); }
+    
+    public function schedules()
+    {
+    return $this->hasMany(PractitionerSchedule::class, 'practitioner_id');
+    }
 }

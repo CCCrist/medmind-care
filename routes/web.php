@@ -16,6 +16,8 @@ Route::middleware(['auth', 'role:patient'])->group(function () {
     Route::post('/triage/{category}', [TriageController::class, 'store'])->name('triage.store');
     Route::get('/consultations/{consultation}', [ConsultationController::class, 'show'])->name('consultations.show');
     Route::post('/consultations/{consultation}/messages', [ConsultationController::class, 'sendMessage'])->name('consultations.messages');
+    Route::get('/booking/{triage}', [App\Http\Controllers\BookingController::class, 'select'])->name('booking.select');
+    Route::post('/booking/{triage}', [App\Http\Controllers\BookingController::class, 'store'])->name('booking.store');
 });
 
 Route::middleware(['auth', 'role:doctor,psychologist'])->prefix('practitioner')->name('practitioner.')->group(function () {
