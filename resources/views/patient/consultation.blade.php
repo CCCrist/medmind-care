@@ -1,0 +1,96 @@
+<x-app-layout>
+    <div class="min-h-screen bg-slate-50 py-8">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+
+            @if (session('success'))
+                <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-xl text-sm font-medium">
+                    {{ session('success') }}
+                </div>
+            @endif
+
+            <!-- Header Sesi -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <a href="{{ route('dashboard') }}" class="text-xs font-semibold text-[#0F4C81] hover:underline">&larr; Kembali ke Dasbor</a>
+                    <h1 class="text-xl font-bold text-slate-900 mt-1">Sesi Konsultasi #{{ $consultation->id }}</h1>
+                    <p class="text-sm text-slate-600">Praktisi: <strong>{{ $consultation->practitioner->name }}</strong> &bull; Biaya: <strong>Rp{{ number_format($consultation->amount_charged, 0, ',', '.') }}</strong></p>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <span class="px-3 py-1 rounded-full text-xs font-bold {{ $consultation->status === 'completed' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700' }}">
+                        Status: {{ ucfirst($consultation->status) }}
+                    </span>
+
+                    @if($consultation->meeting_room_url && $consultation->status !== 'completed')
+                        <a href="{{ $consultation->meeting_room_url }}" target="_blank"
+                           class="px-4 py-2.5 rounded-xl bg-[#0D9488] hover:bg-[#0f766e] text-white text-xs font-bold shadow-sm transition">
+                            Buka Video Call (Jitsi Meet)
+                        </a>
+                    @endif
+                </div>
+            </div>
+
+            <!-- Banner Privasi UU PDP -->
+            <div class="bg-teal-50/70 border border-teal-200 rounded-xl p-4 text-xs text-slate-700">
+                <strong class="text-[#0D9488]">Catatan Privasi Pasien:</strong> Jawaban skrining awal Anda telah diteruskan secara rahasia kepada praktisi untuk mempercepat analisis klinis.
+            </div>
+
+            <!-- Hasil Rekomendasi Praktisi (Jika Completed) -->
+            @if($consultation->status === 'completed')
+                <div class="bg-white rounded-2xl border-2 border-[#0D9488] p-6 shadow-sm space-y-4">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                        <h2 class="text-base font-bold text-[#0F4C81]">Rekomendasi & Catatan Akhir Praktisi</h2>
+                        <span class="px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700">Sesi Selesai</span>
+                    </div>
+                    <div>
+                        <p class="text-xs font-semibold text-slate-500 uppercase">Rekomendasi Klinis</p>
+                        <p class="text-sm text-slate-800 mt-1 whitespace-pre-line">{{ $consultation->clinical_recommendation }}</p>
+                    </div>
+                    @if($consultation->prescription_notes)
+                        <div>
+                            <p class="text-xs font-semibold text-slate-500 uppercase">Resep / Rencana Terapi</p>
+                            <p class="text-sm text-slate-800 mt-1 whitespace-pre-line">{{ $consultation->prescription_notes }}</p>
+                        </div>
+                    @endif
+                    <div>
+                        <p class="text-xs font-semibold text-slate-500 uppercase">Tindak Lanjut</p>
+                        <p class="text-sm font-semibold text-[#0D9488] mt-0.5">{{ $consultation->follow_up_action }}</p>
+                    </div>
+                </div>
+            @endif
+
+            <!-- Ruang Chat Konsultasi -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="bg-[#0F4C81] px-6 py-3.5 text-white font-bold text-sm">
+                    Obrolan Konsultasi
+                </div>
+
+                <div class="p-6 space-y-4 max-h-96 overflow-y-auto bg-slate-50/50">
+                    @forelse($consultation->messages as $msg)
+                        @php $isMine = $msg->sender_id === Auth::id(); @endphp
+                        <div class="flex flex-col {{ $isMine ? 'items-end' : 'items-start' }}">
+                            <span class="text-[11px] text-slate-400 mb-1">{{ $msg->sender->name }} &bull; {{ $msg->created_at->format('H:i') }}</span>
+                            <div class="max-w-lg px-4 py-2.5 rounded-2xl text-sm {{ $isMine ? 'bg-[#0F4C81] text-white rounded-br-none' : 'bg-white border border-slate-200 text-slate-800 rounded-bl-none' }}">
+                                {{ $msg->message }}
+                            </div>
+                        </div>
+                    @empty
+                        <p class="text-center text-sm text-slate-400 py-8">Belum ada pesan. Sapa praktisi Anda untuk memulai percakapan.</p>
+                    @endforelse
+                </div>
+
+                @if($consultation->status !== 'completed')
+                    <form method="POST" action="{{ route('consultations.messages', $consultation) }}" class="p-4 bg-white border-t border-slate-200 flex gap-3">
+                        @csrf
+                        <input type="text" name="message" required placeholder="Tulis pesan untuk praktisi..."
+                               class="flex-1 rounded-xl border-slate-300 text-sm focus:border-[#0F4C81] focus:ring-[#0F4C81]">
+                        <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#0F4C81] hover:bg-[#0c3c66] text-white text-sm font-semibold transition">
+                            Kirim
+                        </button>
+                    </form>
+                @endif
+            </div>
+
+        </div>
+    </div>
+</x-app-layout>
