@@ -38,7 +38,14 @@ class PractitionerConsultationController extends Controller
             $consultation->update(['status' => 'in_progress']);
         }
         $consultation->load(['patient', 'triageAssessment', 'messages.sender']);
-        return view('practitioner.consultation', compact('consultation'));
+
+        $category = $consultation->triageAssessment->category ?? 'medical';
+        $patientHistory = \App\Models\TriageAssessment::where('patient_id', $consultation->patient_id)
+            ->where('category', $category)
+            ->orderBy('created_at', 'asc')
+            ->get();
+
+        return view('practitioner.consultation', compact('consultation', 'patientHistory'));
     }
 
     public function sendMessage(Request $request, Consultation $consultation)

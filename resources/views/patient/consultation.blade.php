@@ -45,6 +45,10 @@
                     <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                         <h2 class="text-base font-bold text-[#0F4C81]">Rekomendasi & Catatan Akhir Praktisi</h2>
                         <span class="px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700">Sesi Selesai</span>
+                         <a href="{{ route('consultations.pdf', $consultation) }}"
+                            class="px-4 py-2 rounded-xl bg-[#0F4C81] hover:bg-[#0c3c66] text-white text-xs font-bold shadow-sm transition">
+                            Unduh Rekomendasi & Resep (PDF) &darr;
+                        </a>
                     </div>
                     <div>
                         <p class="text-xs font-semibold text-slate-500 uppercase">Rekomendasi Klinis</p>

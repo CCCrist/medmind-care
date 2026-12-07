@@ -86,6 +86,43 @@
                         </div>
                     </div>
 
+                    <!-- Longitudinal Symptom Tracker -->
+                    <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h3 class="text-base font-bold text-slate-900">Longitudinal Symptom Tracker</h3>
+                                <p class="text-xs text-slate-500">Tren perkembangan skor triase pasien lintas sesi</p>
+                            </div>
+                            <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-50 text-[#0F4C81]">
+                                {{ $patientHistory->count() }} Riwayat
+                            </span>
+                        </div>
+
+                        @php $maxScale = ($triage->category === 'psychological') ? 30 : 20; @endphp
+                        <div class="space-y-3 pt-1">
+                            @foreach($patientHistory as $idx => $hist)
+                                @php
+                                    $isCurrent = $hist->id === $triage->id;
+                                    $widthPct = min(100, round(($hist->total_score / $maxScale) * 100));
+                                @endphp
+                                <div>
+                                    <div class="flex justify-between text-xs mb-1">
+                                        <span class="{{ $isCurrent ? 'font-bold text-[#0F4C81]' : 'text-slate-600' }}">
+                                            Skrining #{{ $idx + 1 }} ({{ $hist->created_at->format('d M Y') }})
+                                            @if($isCurrent) <span class="text-[10px] text-[#0D9488]">(Sesi Ini)</span> @endif
+                                        </span>
+                                        <span class="font-bold text-slate-800">
+                                            Skor {{ $hist->total_score }}/{{ $maxScale }} &bull; {{ strtoupper($hist->severity_level) }}
+                                        </span>
+                                    </div>
+                                    <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                                        <div class="h-full rounded-full {{ $isCurrent ? 'bg-[#0D9488]' : 'bg-slate-400' }}" style="width: {{ $widthPct }}%"></div>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+
                     <!-- Jawaban Kuesioner -->
                     <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-3">
                         <h3 class="text-base font-bold text-slate-900">Jawaban Kuesioner</h3>

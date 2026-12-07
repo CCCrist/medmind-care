@@ -24,6 +24,12 @@
                        class="inline-flex items-center px-1 pt-1 border-b-2 text-sm font-semibold transition {{ request()->url() === $dashboardUrl ? 'border-[#0F4C81] text-[#0F4C81]' : 'border-transparent text-slate-600 hover:text-[#0F4C81]' }}">
                         Dasbor Utama
                     </a>
+                    @if(in_array($role, ['doctor', 'psychologist'], true))
+                        <a href="{{ route('practitioner.schedules.index') }}"
+                        class="inline-flex items-center px-1 pt-1 border-b-2 text-sm font-semibold transition {{ request()->routeIs('practitioner.schedules.*') ? 'border-[#0D9488] text-[#0D9488]' : 'border-transparent text-slate-600 hover:text-[#0F4C81]' }}">
+                            Atur Jadwal & Status
+                        </a>
+                    @endif
                 </div>
             </div>
 
