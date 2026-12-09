@@ -32,6 +32,8 @@ Route::middleware(['auth', 'role:patient'])->group(function () {
     Route::post('/consultations/{consultation}/payment/confirm', [App\Http\Controllers\PaymentController::class, 'confirmSandbox'])->name('consultations.payment.confirm');
     Route::post('/consultations/{consultation}/redeem-pharmacy', [PharmacyOrderController::class, 'storeFromConsultation'])
         ->name('consultations.redeem-pharmacy');
+    Route::post('/insurance-policies', [ConsultationController::class, 'storePolicy'])
+        ->name('patient.policies.store');
 });
 
 Route::middleware(['auth', 'role:doctor,psychologist'])->prefix('practitioner')->name('practitioner.')->group(function () {

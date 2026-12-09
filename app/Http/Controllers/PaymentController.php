@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Consultation;
+use App\Models\InsuranceProvider;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -16,6 +17,8 @@ class PaymentController extends Controller
             return redirect()->route('consultations.show', $consultation);
         }
 
+        $consultation->load(['practitioner.practitionerProfile']);
+
         $activePolicy = Auth::user()
             ->insurancePolicies()
             ->with('provider')
@@ -25,7 +28,9 @@ class PaymentController extends Controller
             ->get()
             ->first(fn ($policy) => $policy->isEligible((int) $consultation->amount_charged));
 
-        return view('patient.payment', compact('consultation', 'activePolicy'));
+        $providers = InsuranceProvider::where('is_active', true)->orderBy('name')->get();
+
+        return view('patient.payment', compact('consultation', 'activePolicy', 'providers'));
     }
 
     /**

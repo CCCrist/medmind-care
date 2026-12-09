@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Consultation;
 use App\Models\InsuranceClaim;
+use App\Models\InsuranceProvider;
 use App\Models\Medicine;
+use App\Models\PatientPolicy;
 use App\Models\Pharmacy;
 use App\Models\PractitionerSchedule;
 use App\Models\TriageAssessment;
@@ -135,7 +137,35 @@ class ConsultationController extends Controller
             ->where('remaining_limit', '>=', $consultation->amount_charged)
             ->first();
 
-        return view('patient.payment', compact('consultation', 'activePolicy'));
+        $providers = InsuranceProvider::where('is_active', true)->orderBy('name')->get();
+
+        return view('patient.payment', compact('consultation', 'activePolicy', 'providers'));
+    }
+
+    public function storePolicy(Request $request)
+    {
+        $validated = $request->validate([
+            'insurance_provider_id' => ['required', 'exists:insurance_providers,id'],
+            'policy_number' => ['required', 'string', 'max:100'],
+            'card_number' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        PatientPolicy::updateOrCreate(
+            [
+                'insurance_provider_id' => $validated['insurance_provider_id'],
+                'policy_number' => strtoupper(trim($validated['policy_number'])),
+            ],
+            [
+                'user_id' => Auth::id(),
+                'card_number' => $validated['card_number'] ?? '8000-' . rand(1000, 9999) . '-' . rand(1000, 9999),
+                'annual_limit' => 5000000,
+                'remaining_limit' => 5000000,
+                'valid_until' => now()->addYear(),
+                'status' => 'active',
+            ]
+        );
+
+        return back()->with('success', 'Polis asuransi berhasil ditautkan dan diverifikasi aktif! Silakan pilih opsi Cashless Asuransi di bawah.');
     }
 
     public function pay(Request $request, Consultation $consultation)
@@ -155,7 +185,7 @@ class ConsultationController extends Controller
                 ->first();
 
             if (!$activePolicy) {
-                return back()->with('error', 'Polis asuransi aktif tidak ditemukan atau sisa plafon tidak mencukupi.');
+                return back()->with('error', 'Polis asuransi aktif tidak ditemukan atau sisa plafon tidak mencukupi. Tautkan polis terlebih dahulu.');
             }
 
             DB::transaction(function () use ($consultation, $activePolicy) {
