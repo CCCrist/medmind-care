@@ -30,4 +30,14 @@ class User extends Authenticatable
     {
     return $this->hasMany(PractitionerSchedule::class, 'practitioner_id');
     }
+
+    public function insurancePolicies()
+    {
+        return $this->hasMany(PatientPolicy::class);
+    }
+
+    public function prescriptionOrders()
+    {
+        return $this->hasMany(PrescriptionOrder::class, 'patient_id');
+    }
 }

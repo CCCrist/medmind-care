@@ -13,11 +13,28 @@ class ConsultationController extends Controller
     public function show(Consultation $consultation)
     {
         abort_if($consultation->patient_id !== Auth::id(), 403);
-        $consultation->load(['practitioner.practitionerProfile', 'triageAssessment', 'messages.sender']);
         if ($consultation->payment_status !== 'paid') {
             return redirect()->route('consultations.payment', $consultation);
         }
-        return view('patient.consultation', compact('consultation'));
+
+        $consultation->load([
+            'practitioner.practitionerProfile',
+            'triageAssessment',
+            'messages.sender',
+            'prescriptionOrder.pharmacy',
+            'prescriptionOrder.items',
+            'insuranceClaim.policy.provider',
+        ]);
+
+        $pharmacies = \App\Models\Pharmacy::where('is_active', true)->get();
+        $medicines = \App\Models\Medicine::where('is_active', true)->get();
+        $activePolicy = Auth::user()->insurancePolicies()
+            ->with('provider')
+            ->where('status', 'active')
+            ->whereDate('valid_until', '>=', now())
+            ->first();
+
+        return view('patient.consultation', compact('consultation', 'pharmacies', 'medicines', 'activePolicy'));
     }
 
     public function sendMessage(Request $request, Consultation $consultation)

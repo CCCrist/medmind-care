@@ -19,4 +19,14 @@ class Consultation extends Model
     public function patient() { return $this->belongsTo(User::class, 'patient_id'); }
     public function practitioner() { return $this->belongsTo(User::class, 'practitioner_id'); }
     public function messages() { return $this->hasMany(ConsultationMessage::class)->orderBy('created_at'); }
+
+    public function prescriptionOrder()
+    {
+        return $this->hasOne(PrescriptionOrder::class);
+    }
+
+    public function insuranceClaim()
+    {
+        return $this->hasOne(InsuranceClaim::class);
+    }
 }

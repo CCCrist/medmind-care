@@ -29,11 +29,15 @@ class AuthenticatedSessionController extends Controller
         $request->session()->regenerate();
 
         $role = $request->user()->role;
-        return match ($role) {
-            'doctor', 'psychologist' => redirect()->route('practitioner.dashboard'),
-            'institution_admin', 'super_admin' => redirect()->route('institution.dashboard'),
-            default => redirect()->route('dashboard'),
+        $target = match ($role) {
+            'doctor', 'psychologist' => route('practitioner.dashboard'),
+            'institution_admin', 'super_admin' => route('institution.dashboard'),
+            'pharmacist' => route('pharmacy.dashboard'),
+            'insurance_verifier' => route('insurance.dashboard'),
+            default => route('dashboard'),
         };
+
+        return redirect()->intended($target);
     }
 
     /**

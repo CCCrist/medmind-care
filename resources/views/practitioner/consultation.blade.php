@@ -230,6 +230,20 @@
                                 </div>
                                 <div>
                                     <label class="block text-xs font-semibold text-slate-700 mb-1">Resep / Catatan Obat / Terapi</label>
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Pilih Obat Resep Digital (Opsional)</label>
+                                        <div class="grid sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto p-2.5 rounded-xl border border-slate-200 bg-slate-50">
+                                            @foreach($medicines as $med)
+                                                <label class="flex items-center justify-between p-2 rounded-lg bg-white border border-slate-200 text-xs cursor-pointer hover:border-[#0D9488]">
+                                                    <span class="flex items-center gap-2">
+                                                        <input type="checkbox" name="medicine_ids[]" value="{{ $med->id }}" class="rounded text-[#0D9488]">
+                                                        <span class="font-semibold text-slate-800">{{ $med->name }}</span>
+                                                    </span>
+                                                    <span class="text-[11px] text-slate-500">Rp{{ number_format($med->base_price, 0, ',', '.') }}</span>
+                                                </label>
+                                            @endforeach
+                                        </div>
+                                    </div>
                                     <textarea name="prescription_notes" rows="2" placeholder="Opsional: Nama obat, dosis, atau latihan relaksasi..."
                                               class="w-full rounded-xl border-slate-300 text-sm focus:border-[#0F4C81] focus:ring-[#0F4C81]"></textarea>
                                 </div>

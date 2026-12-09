@@ -7,6 +7,8 @@ use App\Http\Controllers\PatientDashboardController;
 use App\Http\Controllers\PractitionerConsultationController;
 use App\Http\Controllers\PractitionerScheduleController;
 use App\Http\Controllers\TriageController;
+use App\Http\Controllers\InsuranceClaimController;
+use App\Http\Controllers\PharmacyOrderController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => view('welcome'));
@@ -28,6 +30,8 @@ Route::middleware(['auth', 'role:patient'])->group(function () {
     Route::post('/institution/redeem', [App\Http\Controllers\PatientDashboardController::class, 'redeemCode'])->name('patient.redeem');
     Route::get('/consultations/{consultation}/payment', [App\Http\Controllers\PaymentController::class, 'checkout'])->name('consultations.payment');
     Route::post('/consultations/{consultation}/payment/confirm', [App\Http\Controllers\PaymentController::class, 'confirmSandbox'])->name('consultations.payment.confirm');
+    Route::post('/consultations/{consultation}/redeem-pharmacy', [PharmacyOrderController::class, 'storeFromConsultation'])
+        ->name('consultations.redeem-pharmacy');
 });
 
 Route::middleware(['auth', 'role:doctor,psychologist'])->prefix('practitioner')->name('practitioner.')->group(function () {
@@ -53,6 +57,18 @@ Route::middleware(['auth', 'role:institution_admin,super_admin'])
         Route::get('/report/pdf', [InstitutionDashboardController::class, 'exportPdf'])->name('report.pdf');
         Route::get('/audit-logs', [InstitutionDashboardController::class, 'auditLogs'])->name('audit-logs');
     });
+
+// Portal Apotek Mitra (Pharmacist)
+Route::middleware(['auth', 'role:pharmacist'])->prefix('pharmacy')->name('pharmacy.')->group(function () {
+    Route::get('/dashboard', [PharmacyOrderController::class, 'index'])->name('dashboard');
+    Route::post('/orders/{order}/status', [PharmacyOrderController::class, 'updateStatus'])->name('orders.status');
+});
+
+// Portal Verifikator Asuransi / TPA (Insurance Verifier)
+Route::middleware(['auth', 'role:insurance_verifier'])->prefix('insurance')->name('insurance.')->group(function () {
+    Route::get('/dashboard', [InsuranceClaimController::class, 'index'])->name('dashboard');
+    Route::post('/claims/{claim}/decide', [InsuranceClaimController::class, 'decide'])->name('claims.decide');
+});
 
 Route::post('/webhooks/payment', [App\Http\Controllers\PaymentController::class, 'webhook'])->name('webhooks.payment');
 

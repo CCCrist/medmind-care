@@ -54,7 +54,9 @@ class PractitionerConsultationController extends Controller
             'metadata' => ['patient_id' => $consultation->patient_id],
         ]);
 
-        return view('practitioner.consultation', compact('consultation', 'patientHistory'));
+        $medicines = \App\Models\Medicine::where('is_active', true)->orderBy('name')->get();
+
+        return view('practitioner.consultation', compact('consultation', 'patientHistory', 'medicines'));
     }
 
     public function sendMessage(Request $request, Consultation $consultation)
@@ -68,13 +70,51 @@ class PractitionerConsultationController extends Controller
     public function complete(Request $request, Consultation $consultation)
     {
         abort_if($consultation->practitioner_id !== Auth::id(), 403);
-        $data = $request->validate([
-            'clinical_recommendation' => 'required|string',
-            'prescription_notes' => 'nullable|string',
-            'follow_up_action' => 'required|string',
+
+        $validated = $request->validate([
+            'clinical_recommendation' => ['required', 'string', 'max:3000'],
+            'prescription_notes' => ['nullable', 'string', 'max:2000'],
+            'follow_up_action' => ['required', 'string', 'max:255'],
+            'medicine_ids' => ['nullable', 'array'],
+            'medicine_ids.*' => ['exists:medicines,id'],
         ]);
-        $consultation->update(array_merge($data, ['status' => 'completed']));
-        return back()->with('success', 'Rekomendasi klinis berhasil dikirim dan sesi telah diselesaikan.');
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($consultation, $validated) {
+            $consultation->update([
+                'status' => 'completed',
+                'clinical_recommendation' => $validated['clinical_recommendation'],
+                'prescription_notes' => $validated['prescription_notes'] ?? null,
+                'follow_up_action' => $validated['follow_up_action'],
+            ]);
+
+            if (!empty($validated['medicine_ids']) && !$consultation->prescriptionOrder) {
+                $medicines = \App\Models\Medicine::whereIn('id', $validated['medicine_ids'])->get();
+                $totalCost = $medicines->sum('base_price');
+
+                $order = \App\Models\PrescriptionOrder::create([
+                    'consultation_id' => $consultation->id,
+                    'patient_id' => $consultation->patient_id,
+                    'pharmacy_id' => null, // Belum dipilih pasien
+                    'rx_code' => 'RX-' . now()->format('Y') . '-' . strtoupper(substr(uniqid(), -5)),
+                    'status' => 'awaiting_patient_pharmacy',
+                    'total_medicine_cost' => $totalCost,
+                    'covered_by_insurance' => 0,
+                    'patient_copay' => $totalCost,
+                ]);
+
+                foreach ($medicines as $med) {
+                    $order->items()->create([
+                        'medicine_id' => $med->id,
+                        'medicine_name' => $med->name,
+                        'dosage' => 'Sesuai instruksi dokter pada catatan resep',
+                        'quantity' => 1,
+                        'unit_price' => $med->base_price,
+                    ]);
+                }
+            }
+        });
+
+        return back()->with('success', 'Sesi konsultasi telah diselesaikan dan resep obat diteruskan ke pasien.');
     }
 
     public function releaseTriage(Consultation $consultation)
