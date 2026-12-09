@@ -53,7 +53,14 @@ class ConsultationController extends Controller
         abort_if($consultation->patient_id !== Auth::id(), 403);
         abort_if($consultation->status !== 'completed', 403, 'Dokumen hanya tersedia setelah sesi selesai.');
 
-        $consultation->load(['patient', 'practitioner.practitionerProfile', 'triageAssessment']);
+        $consultation->load([
+            'patient',
+            'practitioner.practitionerProfile',
+            'triageAssessment',
+            'prescriptionOrder.items',
+            'prescriptionOrder.pharmacy',
+        ]);
+
         $verifyUrl = route('prescription.verify', $consultation);
 
         $qrSvg = QrCode::format('svg')->size(90)->margin(1)->generate($verifyUrl);

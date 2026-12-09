@@ -9,21 +9,26 @@
             ? ($isPsych ? 'SURAT RUJUKAN PSIKOLOGIS / PSIKIATRI' : 'SURAT RUJUKAN MEDIS')
             : 'DOKUMEN KLINIS RESMI & E-PRESCRIPTION';
         $refPrefix = $isReferral ? 'RUJ' : 'MM';
+        $rxOrder = $consultation->prescriptionOrder;
     @endphp
     <title>{{ $docTitle }} — Sesi #{{ $consultation->id }}</title>
     <style>
         body { font-family: DejaVu Sans, sans-serif; color: #1e293b; font-size: 12px; line-height: 1.5; }
-        .header { border-bottom: 3px solid {{ $isReferral ? '#0D9488' : '#0F4C81' }}; padding-bottom: 12px; margin-bottom: 20px; }
+        .header { border-bottom: 3px solid {{ $isReferral ? '#0D9488' : '#0F4C81' }}; padding-bottom: 12px; margin-bottom: 18px; }
         .brand { font-size: 20px; font-weight: bold; color: #0F4C81; }
         .brand span { color: #0D9488; }
         .subtitle { font-size: 10px; color: #64748b; }
-        .box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 12px; margin-bottom: 16px; }
-        .referral-to { background: #f0fdfa; border: 1px solid #99f6e4; border-left: 4px solid #0D9488; border-radius: 6px; padding: 12px; margin-bottom: 16px; }
+        .box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 12px; margin-bottom: 14px; }
+        .referral-to { background: #f0fdfa; border: 1px solid #99f6e4; border-left: 4px solid #0D9488; border-radius: 6px; padding: 12px; margin-bottom: 14px; }
+        .rx-banner { background: #eff6ff; border: 1px solid #bfdbfe; border-left: 4px solid #0F4C81; border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; }
         .label { font-size: 10px; font-weight: bold; text-transform: uppercase; color: #0F4C81; margin-bottom: 4px; }
-        .section { margin-bottom: 16px; }
-        .footer { margin-top: 28px; border-top: 1px solid #cbd5e1; padding-top: 12px; font-size: 10px; color: #475569; }
+        .section { margin-bottom: 14px; }
+        .footer { margin-top: 24px; border-top: 1px solid #cbd5e1; padding-top: 12px; font-size: 10px; color: #475569; }
         table { width: 100%; border-collapse: collapse; }
         td { vertical-align: top; }
+        table.rx-table th { background: #0F4C81; color: #ffffff; text-align: left; padding: 7px 9px; font-size: 10px; }
+        table.rx-table td { border-bottom: 1px solid #e2e8f0; padding: 7px 9px; font-size: 11px; background: #ffffff; }
+        table.rx-table tr.total td { background: #f1f5f9; font-weight: bold; color: #0F4C81; }
     </style>
 </head>
 <body>
@@ -89,9 +94,56 @@
         </div>
     </div>
 
+    @if($rxOrder && $rxOrder->items->isNotEmpty())
+        <div class="section">
+            <div class="label">Rincian E-Prescription Terstruktur</div>
+            <div class="rx-banner">
+                <table>
+                    <tr>
+                        <td>
+                            <span style="font-size: 10px; color: #475569;">Kode Token Penebusan Apotek:</span><br>
+                            <strong style="font-size: 14px; color: #0F4C81; letter-spacing: 0.5px;">{{ $rxOrder->rx_code }}</strong>
+                        </td>
+                        <td style="text-align: right;">
+                            <span style="font-size: 10px; color: #475569;">Apotek Mitra Tujuan:</span><br>
+                            <strong>{{ $rxOrder->pharmacy->name ?? 'Belum dipilih pasien' }}</strong>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+
+            <table class="rx-table">
+                <thead>
+                    <tr>
+                        <th style="width: 5%;">No</th>
+                        <th style="width: 38%;">Nama Obat</th>
+                        <th style="width: 29%;">Aturan Pakai</th>
+                        <th style="width: 10%; text-align: center;">Jml</th>
+                        <th style="width: 18%; text-align: right;">Estimasi Harga</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($rxOrder->items as $idx => $item)
+                        <tr>
+                            <td>{{ $idx + 1 }}</td>
+                            <td><strong>{{ $item->medicine_name }}</strong></td>
+                            <td>{{ $item->dosage }}</td>
+                            <td style="text-align: center;">{{ $item->quantity }}x</td>
+                            <td style="text-align: right;">Rp{{ number_format($item->unit_price * $item->quantity, 0, ',', '.') }}</td>
+                        </tr>
+                    @endforeach
+                    <tr class="total">
+                        <td colspan="4">Total Estimasi Biaya Obat</td>
+                        <td style="text-align: right;">Rp{{ number_format($rxOrder->total_medicine_cost, 0, ',', '.') }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    @endif
+
     @if($consultation->prescription_notes)
         <div class="section">
-            <div class="label">{{ $isReferral ? 'Terapi Awal / Catatan Pengantar' : 'Resep Digital / Rencana Intervensi Terapi' }}</div>
+            <div class="label">{{ $isReferral ? 'Terapi Awal / Catatan Pengantar' : 'Catatan Tambahan & Instruksi Terapi Praktisi' }}</div>
             <div class="box" style="background: #ffffff; border-color: #0D9488;">
                 {!! nl2br(e($consultation->prescription_notes)) !!}
             </div>

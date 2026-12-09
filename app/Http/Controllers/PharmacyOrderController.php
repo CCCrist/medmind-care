@@ -4,8 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Consultation;
 use App\Models\InsuranceClaim;
-use App\Models\Medicine;
-use App\Models\Pharmacy;
 use App\Models\PrescriptionOrder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -14,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 class PharmacyOrderController extends Controller
 {
     /**
-     * Pasien menebus resep dari sesi konsultasi selesai (Otomatis cek polis asuransi cashless).
+     * Pasien memilih apotek tujuan & klaim asuransi untuk menebus resep dokter.
      */
     public function storeFromConsultation(Request $request, Consultation $consultation)
     {
@@ -79,9 +77,15 @@ class PharmacyOrderController extends Controller
      */
     public function index()
     {
-        $orders = PrescriptionOrder::with(['patient', 'pharmacy', 'items', 'consultation.practitioner', 'insuranceClaim.policy.provider'])
+        $orders = PrescriptionOrder::with([
+            'patient',
+            'pharmacy',
+            'items',
+            'consultation.practitioner',
+            'insuranceClaim.policy.provider',
+        ])
             ->whereNotNull('pharmacy_id')
-            ->latest()
+            ->latest('updated_at')
             ->get();
 
         return view('pharmacy.dashboard', compact('orders'));
@@ -92,15 +96,26 @@ class PharmacyOrderController extends Controller
      */
     public function updateStatus(Request $request, PrescriptionOrder $order)
     {
-        $request->validate([
-            'status' => ['required', 'in:preparing,dispatched,completed'],
+        if ($order->status === 'completed') {
+            return back()->with('error', 'Pesanan ' . $order->rx_code . ' sudah selesai diserahkan dan tidak dapat diubah lagi.');
+        }
+
+        $validated = $request->validate([
+            'status' => ['required', 'in:pending_pharmacy,preparing,dispatched,completed'],
         ]);
 
         $order->update([
-            'status' => $request->status,
-            'dispensed_at' => $request->status === 'completed' ? now() : $order->dispensed_at,
+            'status' => $validated['status'],
+            'dispensed_at' => $validated['status'] === 'completed' ? now() : null,
         ]);
 
-        return back()->with('success', 'Status pesanan resep ' . $order->rx_code . ' berhasil diperbarui.');
+        $label = match ($validated['status']) {
+            'preparing' => 'Sedang Diracik / Disiapkan',
+            'dispatched' => 'Siap Diambil / Dikirim',
+            'completed' => 'Selesai Diserahkan',
+            default => 'Menunggu Konfirmasi Apotek',
+        };
+
+        return back()->with('success', 'Status resep ' . $order->rx_code . ' diperbarui menjadi: ' . $label . '.');
     }
 }

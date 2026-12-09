@@ -106,9 +106,17 @@
                     </div>
                 </div>
 
-                <!-- Integrasi Apotek Mitra & Klaim Asuransi Cashless (Hanya Muncul Jika Sesi Selesai & Dokter Meresepkan Obat) -->
+                <!-- Integrasi Apotek Mitra & Klaim Asuransi Cashless -->
                 @if($consultation->prescriptionOrder)
-                    @php $order = $consultation->prescriptionOrder; @endphp
+                    @php
+                        $order = $consultation->prescriptionOrder;
+                        [$rxStatusLabel, $rxBadgeClass] = match($order->status) {
+                            'preparing' => ['Sedang Diracik / Disiapkan Apotek', 'bg-blue-100 text-blue-800'],
+                            'dispatched' => ['Siap Diambil / Dalam Pengiriman', 'bg-indigo-100 text-indigo-800'],
+                            'completed' => ['Selesai Diserahkan ke Pasien', 'bg-emerald-100 text-emerald-800'],
+                            default => ['Menunggu Konfirmasi Apotek', 'bg-amber-100 text-amber-800'],
+                        };
+                    @endphp
                     <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
                             <div>
@@ -136,17 +144,26 @@
                         </div>
 
                         @if($order->pharmacy_id !== null)
-                            <div class="bg-emerald-50/70 rounded-xl p-4 border border-emerald-200 space-y-2 text-xs">
-                                <div class="flex flex-wrap justify-between gap-2">
-                                    <span>Apotek Tujuan: <strong>{{ $order->pharmacy->name ?? '-' }}</strong></span>
-                                    <span class="px-2.5 py-0.5 rounded-full font-bold uppercase bg-amber-100 text-amber-800">
-                                        Status: {{ str_replace('_', ' ', $order->status) }}
+                            <div class="bg-emerald-50/70 rounded-xl p-4 border border-emerald-200 space-y-2.5 text-xs">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div>
+                                        <span class="text-slate-500">Apotek Tujuan:</span>
+                                        <strong class="text-slate-900 ml-1">{{ $order->pharmacy->name ?? '-' }}</strong>
+                                    </div>
+                                    <span class="px-3 py-1 rounded-full font-bold {{ $rxBadgeClass }}">
+                                        {{ $rxStatusLabel }}
                                     </span>
                                 </div>
-                                <div class="flex flex-wrap justify-between gap-2 pt-1">
+
+                                <p class="text-[11px] text-slate-500">
+                                    Pembaruan Terakhir Apotek: <strong>{{ ($order->dispensed_at ?? $order->updated_at)->format('d M Y, H:i') }} WIB</strong>
+                                </p>
+
+                                <div class="flex flex-wrap justify-between gap-2 pt-2 border-t border-emerald-200/70">
                                     <span class="text-emerald-700">Ditanggung Asuransi: <strong>Rp{{ number_format($order->covered_by_insurance, 0, ',', '.') }}</strong></span>
                                     <span>Bayar Mandiri (Copay): <strong>Rp{{ number_format($order->patient_copay, 0, ',', '.') }}</strong></span>
                                 </div>
+
                                 @if($consultation->insuranceClaim)
                                     <div class="bg-white border border-blue-200 rounded-lg p-2.5 flex justify-between items-center mt-2">
                                         <span>No. Klaim E-Claim: <strong>{{ $consultation->insuranceClaim->claim_number }}</strong></span>
