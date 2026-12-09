@@ -14,11 +14,21 @@
                 </div>
             @endif
 
-            <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-50 text-[#0D9488]">Portal Apotek Mitra</span>
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-50 text-[#0D9488]">
+                    Portal Apotek Mitra &bull; {{ $user->pharmacy->name ?? 'Semua Cabang' }}
+                </span>
                 <h1 class="text-2xl font-extrabold text-slate-900 mt-1.5">Antrean E-Prescription & Dispensing Obat</h1>
-                <p class="text-sm text-slate-600 mt-0.5">Validasi token resep digital dari dokter dan perbarui status penyiapan obat pasien.</p>
+                <p class="text-sm text-slate-600 mt-0.5">Menampilkan khusus pesanan resep digital yang dikirim pasien ke <strong>{{ $user->pharmacy->name ?? 'apotek ini' }}</strong>.</p>
             </div>
+            @if($user->pharmacy)
+                <div class="text-xs text-slate-500 bg-slate-50 px-3.5 py-2.5 rounded-xl border border-slate-200">
+                    <p class="font-bold text-slate-800">{{ $user->pharmacy->license_number }}</p>
+                    <p>{{ $user->pharmacy->address }}</p>
+                </div>
+            @endif
+        </div>
 
             <div class="space-y-4">
                 @forelse($orders as $order)

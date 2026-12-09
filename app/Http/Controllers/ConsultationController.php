@@ -3,13 +3,193 @@
 namespace App\Http\Controllers;
 
 use App\Models\Consultation;
+use App\Models\InsuranceClaim;
+use App\Models\Medicine;
+use App\Models\Pharmacy;
+use App\Models\PractitionerSchedule;
+use App\Models\TriageAssessment;
+use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 class ConsultationController extends Controller
 {
+    public function selectPractitioner(TriageAssessment $triage)
+    {
+        abort_if($triage->user_id !== Auth::id(), 403);
+
+        $roleNeeded = $triage->category === 'psychological' ? 'psychologist' : 'doctor';
+        $practitioners = User::where('role', $roleNeeded)
+            ->with(['practitionerProfile', 'schedules'])
+            ->get();
+
+        $user = Auth::user()->load('institution');
+        $hasFreeQuota = false;
+
+        if ($user->segment === 'b2b_student' && $user->institution) {
+            $usedThisMonth = Consultation::where('patient_id', $user->id)
+                ->where('payment_status', 'paid')
+                ->whereMonth('created_at', now()->month)
+                ->whereYear('created_at', now()->year)
+                ->count();
+            $hasFreeQuota = $usedThisMonth < $user->institution->free_quota_per_month;
+        }
+
+        $activePolicy = $user->insurancePolicies()
+            ->with('provider')
+            ->where('status', 'active')
+            ->whereDate('valid_until', '>=', now())
+            ->first();
+
+        return view('patient.select-practitioner', compact('triage', 'practitioners', 'hasFreeQuota', 'activePolicy'));
+    }
+
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'triage_id' => ['required', 'exists:triage_assessments,id'],
+            'practitioner_id' => ['required', 'exists:users,id'],
+            'consultation_mode' => ['required', 'in:on_demand,scheduled'],
+            'schedule_id' => ['nullable', 'exists:practitioner_schedules,id'],
+            'scheduled_date' => ['nullable', 'date', 'after_or_equal:today'],
+        ]);
+
+        $triage = TriageAssessment::where('id', $validated['triage_id'])
+            ->where('user_id', Auth::id())
+            ->firstOrFail();
+
+        $practitioner = User::with('practitionerProfile')->findOrFail($validated['practitioner_id']);
+        $user = Auth::user()->load('institution');
+
+        $scheduledAt = now();
+        if ($validated['consultation_mode'] === 'scheduled') {
+            $request->validate([
+                'schedule_id' => ['required', 'exists:practitioner_schedules,id'],
+                'scheduled_date' => ['required', 'date', 'after_or_equal:today'],
+            ]);
+
+            $schedule = PractitionerSchedule::where('id', $validated['schedule_id'])
+                ->where('practitioner_id', $practitioner->id)
+                ->where('is_active', true)
+                ->firstOrFail();
+
+            $scheduledAt = Carbon::parse($validated['scheduled_date'] . ' ' . $schedule->start_time);
+        }
+
+        $fee = $practitioner->practitionerProfile?->consultation_fee ?? 50000;
+        $isFreeB2b = false;
+
+        if ($user->segment === 'b2b_student' && $user->institution) {
+            $usedThisMonth = Consultation::where('patient_id', $user->id)
+                ->where('payment_status', 'paid')
+                ->whereMonth('created_at', now()->month)
+                ->whereYear('created_at', now()->year)
+                ->count();
+
+            if ($usedThisMonth < $user->institution->free_quota_per_month) {
+                $isFreeB2b = true;
+                $fee = 0;
+            }
+        }
+
+        $roomSlug = 'MedMindCare-' . Str::upper(Str::random(8));
+
+        $consultation = Consultation::create([
+            'patient_id' => $user->id,
+            'practitioner_id' => $practitioner->id,
+            'triage_assessment_id' => $triage->id,
+            'consultation_mode' => $validated['consultation_mode'],
+            'scheduled_at' => $scheduledAt,
+            'status' => $isFreeB2b ? 'waiting' : 'pending_payment',
+            'payment_status' => $isFreeB2b ? 'paid' : 'unpaid',
+            'amount_charged' => $fee,
+            'meeting_room_url' => "https://meet.jit.si/{$roomSlug}",
+        ]);
+
+        if ($isFreeB2b) {
+            return redirect()->route('consultations.show', $consultation)
+                ->with('success', 'Kuota B2B aktif! Sesi konsultasi berhasil dijadwalkan gratis.');
+        }
+
+        return redirect()->route('consultations.payment', $consultation);
+    }
+
+    public function payment(Consultation $consultation)
+    {
+        abort_if($consultation->patient_id !== Auth::id(), 403);
+        if ($consultation->payment_status === 'paid') {
+            return redirect()->route('consultations.show', $consultation);
+        }
+
+        $consultation->load(['practitioner.practitionerProfile', 'triageAssessment']);
+
+        $activePolicy = Auth::user()->insurancePolicies()
+            ->with('provider')
+            ->where('status', 'active')
+            ->whereDate('valid_until', '>=', now())
+            ->where('remaining_limit', '>=', $consultation->amount_charged)
+            ->first();
+
+        return view('patient.payment', compact('consultation', 'activePolicy'));
+    }
+
+    public function pay(Request $request, Consultation $consultation)
+    {
+        abort_if($consultation->patient_id !== Auth::id(), 403);
+
+        $validated = $request->validate([
+            'payment_method' => ['required', 'in:qris,va_bca,ewallet,insurance'],
+        ]);
+
+        if ($validated['payment_method'] === 'insurance') {
+            $activePolicy = Auth::user()->insurancePolicies()
+                ->with('provider')
+                ->where('status', 'active')
+                ->whereDate('valid_until', '>=', now())
+                ->where('remaining_limit', '>=', $consultation->amount_charged)
+                ->first();
+
+            if (!$activePolicy) {
+                return back()->with('error', 'Polis asuransi aktif tidak ditemukan atau sisa plafon tidak mencukupi.');
+            }
+
+            DB::transaction(function () use ($consultation, $activePolicy) {
+                $consultation->update([
+                    'payment_status' => 'paid',
+                    'status' => 'waiting',
+                ]);
+
+                InsuranceClaim::updateOrCreate(
+                    ['consultation_id' => $consultation->id],
+                    [
+                        'claim_number' => 'CLM-' . now()->format('Y') . '-' . strtoupper(substr(uniqid(), -5)),
+                        'patient_policy_id' => $activePolicy->id,
+                        'icd10_code' => 'Z00.0',
+                        'claimed_amount' => (int) $consultation->amount_charged,
+                        'approved_amount' => 0,
+                        'status' => 'submitted',
+                    ]
+                );
+            });
+
+            return redirect()->route('consultations.show', $consultation)
+                ->with('success', 'Penjaminan Cashless Asuransi (' . $activePolicy->provider->name . ') berhasil diaktifkan! Sesi konsultasi siap dimulai.');
+        }
+
+        $consultation->update([
+            'payment_status' => 'paid',
+            'status' => 'waiting',
+        ]);
+
+        return redirect()->route('consultations.show', $consultation)
+            ->with('success', 'Pembayaran mandiri dikonfirmasi. Anda telah terhubung ke ruang konsultasi.');
+    }
+
     public function show(Consultation $consultation)
     {
         abort_if($consultation->patient_id !== Auth::id(), 403);
@@ -26,8 +206,8 @@ class ConsultationController extends Controller
             'insuranceClaim.policy.provider',
         ]);
 
-        $pharmacies = \App\Models\Pharmacy::where('is_active', true)->get();
-        $medicines = \App\Models\Medicine::where('is_active', true)->get();
+        $pharmacies = Pharmacy::where('is_active', true)->get();
+        $medicines = Medicine::where('is_active', true)->get();
         $activePolicy = Auth::user()->insurancePolicies()
             ->with('provider')
             ->where('status', 'active')
@@ -40,14 +220,20 @@ class ConsultationController extends Controller
     public function sendMessage(Request $request, Consultation $consultation)
     {
         abort_if($consultation->patient_id !== Auth::id(), 403);
-        $request->validate(['message' => 'required|string|max:2000']);
-        $consultation->messages()->create(['sender_id' => Auth::id(), 'message' => $request->message]);
+        $validated = $request->validate(['message' => ['required', 'string', 'max:2000']]);
+
+        $consultation->messages()->create([
+            'sender_id' => Auth::id(),
+            'message' => $validated['message'],
+        ]);
+
+        if ($consultation->status === 'waiting') {
+            $consultation->update(['status' => 'active']);
+        }
+
         return back();
     }
 
-    /**
-     * Unduh Rekomendasi Klinis & Resep Digital (PDF).
-     */
     public function downloadPrescription(Consultation $consultation)
     {
         abort_if($consultation->patient_id !== Auth::id(), 403);
@@ -72,20 +258,17 @@ class ConsultationController extends Controller
             'qrBase64' => $qrBase64,
         ])->setPaper('a4', 'portrait');
 
-        $isReferral = $consultation->follow_up_action === 'Rujukan Tatap Muka / Spesialis';
+        $isReferral = str_contains($consultation->follow_up_action, 'Rujukan');
         $prefix = $isReferral ? 'MedMind-Surat-Rujukan-Sesi-' : 'MedMind-Rekomendasi-Sesi-';
 
         return $pdf->download($prefix . $consultation->id . '.pdf');
     }
 
-    /**
-     * Halaman publik untuk memvalidasi keaslian dokumen resep/rekomendasi.
-     */
     public function verifyPrescription(Consultation $consultation)
     {
         abort_if($consultation->status !== 'completed', 404);
-        $consultation->load(['patient', 'practitioner.practitionerProfile']);
+        $consultation->load(['patient', 'practitioner.practitionerProfile', 'prescriptionOrder.items']);
 
-        return view('verify.prescription', compact('consultation'));
+        return view('public.verify-prescription', compact('consultation'));
     }
 }

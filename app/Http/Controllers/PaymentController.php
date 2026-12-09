@@ -16,7 +16,16 @@ class PaymentController extends Controller
             return redirect()->route('consultations.show', $consultation);
         }
 
-        return view('patient.payment', compact('consultation'));
+        $activePolicy = Auth::user()
+            ->insurancePolicies()
+            ->with('provider')
+            ->where('status', 'active')
+            ->whereDate('valid_until', '>=', now())
+            ->orderByDesc('remaining_limit')
+            ->get()
+            ->first(fn ($policy) => $policy->isEligible((int) $consultation->amount_charged));
+
+        return view('patient.payment', compact('consultation', 'activePolicy'));
     }
 
     /**

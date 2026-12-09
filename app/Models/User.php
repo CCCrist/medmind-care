@@ -40,4 +40,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(PrescriptionOrder::class, 'patient_id');
     }
+
+    public function pharmacy()
+    {
+        return $this->belongsTo(Pharmacy::class);
+    }
 }

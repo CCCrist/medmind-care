@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     @php
-        $isReferral = $consultation->follow_up_action === 'Rujukan Tatap Muka / Spesialis';
+        $isReferral = str_contains($consultation->follow_up_action, 'Rujukan');
         $isPsych = ($consultation->triageAssessment->category ?? 'medical') === 'psychological';
         $docTitle = $isReferral
             ? ($isPsych ? 'SURAT RUJUKAN PSIKOLOGIS / PSIKIATRI' : 'SURAT RUJUKAN MEDIS')

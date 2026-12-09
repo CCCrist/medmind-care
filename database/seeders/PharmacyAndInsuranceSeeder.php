@@ -15,7 +15,7 @@ class PharmacyAndInsuranceSeeder extends Seeder
     public function run(): void
     {
         // 1. Apotek Mitra
-        Pharmacy::updateOrCreate(
+        $apotekPamulang = Pharmacy::updateOrCreate(
             ['license_number' => 'SIA-449/012/DPMPTSP/2026'],
             [
                 'name' => 'Apotek MedMind Farma Pamulang',
@@ -25,7 +25,7 @@ class PharmacyAndInsuranceSeeder extends Seeder
             ]
         );
 
-        Pharmacy::updateOrCreate(
+        $apotekSudirman = Pharmacy::updateOrCreate(
             ['license_number' => 'SIA-449/089/DPMPTSP/2026'],
             [
                 'name' => 'Apotek Sehat Sentosa Sudirman',
@@ -64,17 +64,30 @@ class PharmacyAndInsuranceSeeder extends Seeder
             ['name' => 'BPJS Kesehatan (JKN)', 'type' => 'bpjs', 'is_active' => true]
         );
 
-        // 4. Akun Demo Apoteker & Verifikator Asuransi
+        // 4. Akun Apoteker Terpisah per Apotek Mitra
         User::updateOrCreate(
-            ['email' => 'apoteker@healthtech.com'],
+            ['email' => 'apoteker.pamulang@healthtech.com'],
             [
-                'name' => 'apt. Rina Wulandari, S.Farm.',
+                'name' => 'apt. Rina Wulandari, S.Farm. (Cab. Pamulang)',
                 'password' => Hash::make('password123'),
                 'role' => 'pharmacist',
+                'pharmacy_id' => $apotekPamulang->id,
                 'segment' => 'b2c_regular',
             ]
         );
 
+        User::updateOrCreate(
+            ['email' => 'apoteker.sudirman@healthtech.com'],
+            [
+                'name' => 'apt. Dimas Pratama, S.Farm. (Cab. Sudirman)',
+                'password' => Hash::make('password123'),
+                'role' => 'pharmacist',
+                'pharmacy_id' => $apotekSudirman->id,
+                'segment' => 'b2c_regular',
+            ]
+        );
+
+        // 5. Akun Verifikator Asuransi
         User::updateOrCreate(
             ['email' => 'klaim@asuransi.com'],
             [
@@ -85,7 +98,7 @@ class PharmacyAndInsuranceSeeder extends Seeder
             ]
         );
 
-        // 5. Polis Aktif untuk Akun Demo Pasien
+        // 6. Polis Aktif untuk Akun Demo Pasien Umum
         $patient = User::where('email', 'pasien@test.com')->first();
         if ($patient) {
             PatientPolicy::updateOrCreate(

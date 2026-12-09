@@ -71,6 +71,8 @@ class PractitionerConsultationController extends Controller
     {
         abort_if($consultation->practitioner_id !== Auth::id(), 403);
 
+        $isPsychologist = Auth::user()->role === 'psychologist';
+
         $validated = $request->validate([
             'clinical_recommendation' => ['required', 'string', 'max:3000'],
             'prescription_notes' => ['nullable', 'string', 'max:2000'],
@@ -79,22 +81,27 @@ class PractitionerConsultationController extends Controller
             'medicine_ids.*' => ['exists:medicines,id'],
         ]);
 
-        \Illuminate\Support\Facades\DB::transaction(function () use ($consultation, $validated) {
+        // Psikolog dilarang meresepkan obat farmakologis secara hukum/klinis
+        if ($isPsychologist) {
+            $validated['medicine_ids'] = [];
+        }
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($consultation, $validated, $isPsychologist) {
             $consultation->update([
                 'status' => 'completed',
                 'clinical_recommendation' => $validated['clinical_recommendation'],
-                'prescription_notes' => $validated['prescription_notes'] ?? null,
+                'prescription_notes' => $isPsychologist ? null : ($validated['prescription_notes'] ?? null),
                 'follow_up_action' => $validated['follow_up_action'],
             ]);
 
-            if (!empty($validated['medicine_ids']) && !$consultation->prescriptionOrder) {
+            if (!$isPsychologist && !empty($validated['medicine_ids']) && !$consultation->prescriptionOrder) {
                 $medicines = \App\Models\Medicine::whereIn('id', $validated['medicine_ids'])->get();
                 $totalCost = $medicines->sum('base_price');
 
                 $order = \App\Models\PrescriptionOrder::create([
                     'consultation_id' => $consultation->id,
                     'patient_id' => $consultation->patient_id,
-                    'pharmacy_id' => null, // Belum dipilih pasien
+                    'pharmacy_id' => null,
                     'rx_code' => 'RX-' . now()->format('Y') . '-' . strtoupper(substr(uniqid(), -5)),
                     'status' => 'awaiting_patient_pharmacy',
                     'total_medicine_cost' => $totalCost,
@@ -114,7 +121,9 @@ class PractitionerConsultationController extends Controller
             }
         });
 
-        return back()->with('success', 'Sesi konsultasi telah diselesaikan dan resep obat diteruskan ke pasien.');
+        return back()->with('success', $isPsychologist
+            ? 'Sesi konseling psikologis telah diselesaikan dan rekomendasi/rujukan psikiater diterbitkan.'
+            : 'Sesi konsultasi medis telah diselesaikan dan resep obat diteruskan ke pasien.');
     }
 
     public function releaseTriage(Consultation $consultation)

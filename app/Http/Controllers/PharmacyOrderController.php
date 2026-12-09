@@ -11,9 +11,6 @@ use Illuminate\Support\Facades\DB;
 
 class PharmacyOrderController extends Controller
 {
-    /**
-     * Pasien memilih apotek tujuan & klaim asuransi untuk menebus resep dokter.
-     */
     public function storeFromConsultation(Request $request, Consultation $consultation)
     {
         abort_if($consultation->patient_id !== Auth::id(), 403);
@@ -54,48 +51,61 @@ class PharmacyOrderController extends Controller
             ]);
 
             if ($activePolicy) {
-                $totalClaim = $totalMedicineCost + (int) $consultation->amount_charged;
+                $existingClaim = $consultation->insuranceClaim;
 
-                InsuranceClaim::create([
-                    'claim_number' => 'CLM-' . now()->format('Y') . '-' . strtoupper(substr(uniqid(), -5)),
-                    'consultation_id' => $consultation->id,
-                    'prescription_order_id' => $order->id,
-                    'patient_policy_id' => $activePolicy->id,
-                    'icd10_code' => 'Z00.0',
-                    'claimed_amount' => $totalClaim,
-                    'approved_amount' => 0,
-                    'status' => 'submitted',
-                ]);
+                if ($existingClaim && $existingClaim->status === 'submitted') {
+                    // Gabungkan biaya obat ke berkas klaim konsultasi yang sudah terbentuk
+                    $existingClaim->update([
+                        'prescription_order_id' => $order->id,
+                        'claimed_amount' => (int) $consultation->amount_charged + $totalMedicineCost,
+                    ]);
+                } elseif (!$existingClaim) {
+                    InsuranceClaim::create([
+                        'claim_number' => 'CLM-' . now()->format('Y') . '-' . strtoupper(substr(uniqid(), -5)),
+                        'consultation_id' => $consultation->id,
+                        'prescription_order_id' => $order->id,
+                        'patient_policy_id' => $activePolicy->id,
+                        'icd10_code' => 'Z00.0',
+                        'claimed_amount' => (int) $consultation->amount_charged + $totalMedicineCost,
+                        'approved_amount' => 0,
+                        'status' => 'submitted',
+                    ]);
+                }
             }
         });
 
-        return back()->with('success', 'Resep obat dari dokter berhasil dikirim ke apotek mitra' . ($activePolicy ? ' beserta klaim cashless asuransi!' : '.'));
+        return back()->with('success', 'Resep obat berhasil diteruskan ke apotek pilihan Anda' . ($activePolicy ? ' dan otomatis digabungkan ke pengajuan klaim cashless!' : '.'));
     }
 
-    /**
-     * Dasbor Kerja Apoteker.
-     */
     public function index()
     {
-        $orders = PrescriptionOrder::with([
+        $user = Auth::user()->load('pharmacy');
+
+        $query = PrescriptionOrder::with([
             'patient',
             'pharmacy',
             'items',
             'consultation.practitioner',
             'insuranceClaim.policy.provider',
-        ])
-            ->whereNotNull('pharmacy_id')
-            ->latest('updated_at')
-            ->get();
+        ])->whereNotNull('pharmacy_id');
 
-        return view('pharmacy.dashboard', compact('orders'));
+        // Filter khusus pesanan milik apotek tempat apoteker bertugas
+        if ($user->pharmacy_id) {
+            $query->where('pharmacy_id', $user->pharmacy_id);
+        }
+
+        $orders = $query->latest('updated_at')->get();
+
+        return view('pharmacy.dashboard', compact('orders', 'user'));
     }
 
-    /**
-     * Apoteker memperbarui status penyiapan / penyerahan obat.
-     */
     public function updateStatus(Request $request, PrescriptionOrder $order)
     {
+        $user = Auth::user();
+        if ($user->pharmacy_id && $order->pharmacy_id !== $user->pharmacy_id) {
+            abort(403, 'Pesanan resep ini bukan ditujukan untuk apotek Anda.');
+        }
+
         if ($order->status === 'completed') {
             return back()->with('error', 'Pesanan ' . $order->rx_code . ' sudah selesai diserahkan dan tidak dapat diubah lagi.');
         }
